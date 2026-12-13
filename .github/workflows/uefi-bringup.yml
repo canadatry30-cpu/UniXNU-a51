@@ -134,22 +134,6 @@ jobs:
           assert total and flag == 1, "patch failed"
           EOF
 
-      - name: Reserve lowest RAM block
-        working-directory: uefi-a51
-        run: |
-          python3 - <<'EOF'
-          import re, pathlib
-          hits = 0
-          for f in pathlib.Path("Platforms/Samsung/a51Pkg").rglob("*.c"):
-              s = f.read_text()
-              s, n = re.subn(r'(0x80002000,.*?)\bConv,', r'\1Reserv,', s)
-              if n:
-                  f.write_text(s)
-                  hits += n
-                  print("patched", f)
-          assert hits == 1, "expected exactly one region"
-          EOF
-
       - name: Build Stage-1 standalone UEFI for Galaxy A51 (a51Pkg)
         working-directory: uefi-a51
         run: |
