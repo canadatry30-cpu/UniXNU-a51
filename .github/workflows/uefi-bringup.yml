@@ -118,16 +118,19 @@ jobs:
           python3 - <<'EOF'
           import re, pathlib
           names = "AllocatePages|GetMemoryMap|LocateProtocol|LocateHandle|LocateHandleBuffer|ExitBootServices|WaitForEvent|SetTimer"
-          pat = re.compile(r'^Core(?:%s) \([^{]*?\n\{\n' % names, re.M)
-          total = 0
+          pat = re.compile(r'^Core(?:%s) \([^{};]*?\n\{\n' % names, re.M)
+          on = re.compile(r'^ActivateCompatibilityMode \([^{};]*?\n\{\n', re.M)
+          total = flag = 0
           for f in pathlib.Path("Mu_Basecore/MdeModulePkg/Core/Dxe").rglob("*.c"):
               s = f.read_text().replace('\r\n', '\n')
-              s, n = pat.subn(lambda m: m.group(0) + '  DEBUG ((DEBUG_ERROR, "[T] %a\\n", __FUNCTION__));\n', s)
-              if n:
-                  f.write_text(s)
+              s, n = pat.subn(lambda m: m.group(0) + '  if (gT) DEBUG ((DEBUG_ERROR, "[T] %a\\n", __FUNCTION__));\n', s)
+              s, k = on.subn(lambda m: m.group(0) + '  gT = 1;\n', s)
+              if n or k:
+                  f.write_text('extern int gT;\n' + ('int gT = 0;\n' if k else '') + s)
                   total += n
-                  print(f, n)
-          assert total, "nothing patched"
+                  flag += k
+                  print(f, n, k)
+          assert total and flag == 1, "patch failed"
           EOF
 
       - name: Build Stage-1 standalone UEFI for Galaxy A51 (a51Pkg)
