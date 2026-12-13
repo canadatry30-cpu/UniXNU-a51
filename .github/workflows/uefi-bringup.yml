@@ -112,6 +112,24 @@ jobs:
             build-essential uuid-dev iasl git nasm python3-venv python3-pip \
             clang lld llvm gcc-aarch64-linux-gnu device-tree-compiler mono-devel
 
+      - name: Trace boot services
+        working-directory: uefi-a51
+        run: |
+          python3 - <<'EOF'
+          import re, pathlib
+          names = "AllocatePages|GetMemoryMap|LocateProtocol|LocateHandle|LocateHandleBuffer|ExitBootServices|WaitForEvent|SetTimer"
+          pat = re.compile(r'^Core(?:%s) \([^{]*?\n\{\n' % names, re.M)
+          total = 0
+          for f in pathlib.Path("Mu_Basecore/MdeModulePkg/Core/Dxe").rglob("*.c"):
+              s = f.read_text().replace('\r\n', '\n')
+              s, n = pat.subn(lambda m: m.group(0) + '  DEBUG ((DEBUG_ERROR, "[T] %a\\n", __FUNCTION__));\n', s)
+              if n:
+                  f.write_text(s)
+                  total += n
+                  print(f, n)
+          assert total, "nothing patched"
+          EOF
+
       - name: Build Stage-1 standalone UEFI for Galaxy A51 (a51Pkg)
         working-directory: uefi-a51
         run: |
